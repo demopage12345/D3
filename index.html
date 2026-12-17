@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#060b11">
+  <meta name="description" content="D3 uses multi-turn audio and system state to identify agent-directed speech in full-duplex dialogue.">
+  <title>D3: A Decoupled Duplex Detector for Agent-Directed Speech</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" as="font" href="fonts/inter.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="fonts/space.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="signal.css">
+  <!-- Local audio start -->
+  <script>
+    if (location.protocol === 'file:') {
+      window.D3LocalAudio = new Promise(resolve => {
+        const cache = document.createElement('script');
+        cache.src = 'local-audio.js';
+        cache.onload = () => resolve(window.D3TrackCache);
+        cache.onerror = () => resolve(null);
+        document.head.appendChild(cache);
+      });
+    }
+  </script>
+  <!-- Local audio end -->
+  <script src="content.js" defer></script>
+  <script src="ribbon.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#state">Skip to interactive examples</a>
+  <header class="header">
+    <div class="wrap navigation">
+      <a class="brand" href="#top" aria-label="D3 home"><img src="mark.svg" height="36" width="36" alt="">D3</a>
+      <nav id="menu" aria-label="Sections">
+        <a href="#overview">Abstract</a><a href="#state">System state</a><a href="#duplex">Full duplex</a><a href="#asr">ASR dropout</a><a href="#results">Results</a>
+      </nav>
+      <button class="listen-now" id="listen"><i data-icon="play"></i>Play demo</button>
+      <button id="menu-toggle" class="icon-btn" aria-label="Open menu" aria-controls="menu" aria-expanded="false"><i data-icon="menu"></i></button>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="site-title">
+      <div id="field" aria-hidden="true"><canvas id="ribbon"></canvas></div>
+      <div class="wrap hero-inner">
+        <h1 id="site-title"><span>D3: A Decoupled</span> <span>Duplex Detector for</span> <span>Agent-Directed Speech</span></h1>
+        <p class="intro">Anonymous submission to Interspeech 2027</p>
+      </div>
+    </section>
+
+    <section class="wrap block first overview" id="overview" aria-labelledby="overview-title">
+      <div class="abstract">
+        <div class="row"><h2 id="overview-title">Abstract</h2></div>
+        <div class="panel abstract-card" id="abstract-en" lang="en">
+          <p>Full-duplex dialogue requires speech rejection to identify agent-directed speech and decide whether to respond. End-to-end models struggle to filter side talk and background speech, while cascaded pipelines discard acoustic cues and propagate ASR errors. Existing front-end detectors also lack explicit system state. Chain-of-thought resolves contextual and state ambiguity, yet explaining before deciding adds latency and can degrade classification accuracy. We propose D3, a Decoupled Duplex Detector for speech rejection using multi-turn audio and system state. D3 is trained to predict the decision before a distilled rationale under a weighted loss, enabling single-token inference. It also applies ASR dropout for robustness to transcription errors. On a real-world test set, D3 achieves 95.56% F1, outperforming Gemini-3.1-Pro by 4.08 points. Gating a cascaded system on Full-Duplex-Bench v1.5, it achieves a 0.96 respond rate on interruptions and resume rates over 0.97 elsewhere.</p>
+        </div>
+      </div>
+      <figure class="diagram" data-figure="D3 architecture">
+        <div class="row"><h2>Architecture</h2><button class="plain-btn" id="expand" aria-haspopup="dialog"><i data-icon="expand"></i>Enlarge</button></div>
+        <button class="diagram-image" aria-label="Enlarge D3 architecture diagram" aria-haspopup="dialog">
+          <img src="d3-architecture.png" width="1800" height="1767" alt="The D3 detector combines the current utterance, optional ASR and system state. The same digits lead to Accept for robotaxi boarding and Reject during karaoke. Post-CoT rationales provide supervision only during training." loading="lazy">
+        </button>
+      </figure>
+    </section>
+    <dialog id="figure-dialog" aria-labelledby="diagram-title">
+      <div class="row"><h3 id="diagram-title">D3 architecture</h3><button id="close-figure" class="icon-btn" aria-label="Close image"><i data-icon="x"></i></button></div>
+      <div class="image-viewport"><button id="zoom-figure" aria-pressed="false" aria-label="Zoom in"><img alt=""></button></div>
+      <p id="zoom-help">Select the image to zoom in.</p>
+    </dialog>
+
+    <section id="state" class="wrap block" aria-labelledby="state-title">
+      <div class="heading">
+        <div><h2 id="state-title">Same utterance, different decisions</h2>
+        <p>Play “1368” and switch between the two system states shown in Fig. 1.</p></div>
+      </div>
+      <div class="panel state-panel">
+        <div class="speech">
+          <div class="row"><h3 class="label"><i data-icon="audio"></i>User speech</h3><span class="synth" data-synthetic>Synthetic audio</span></div>
+          <blockquote id="state-quote" aria-live="polite"></blockquote>
+          <div id="speech-player" class="slim-player"></div>
+        </div>
+        <div class="state-picker">
+          <h3 class="label"><i data-icon="sliders"></i>System state</h3>
+          <div class="state-options" id="state-options" role="group" aria-label="System state"></div>
+          <div class="decision" id="decision" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="duplex" class="wrap block" aria-labelledby="duplex-title">
+      <div class="heading">
+        <div><h2 id="duplex-title">Full-duplex dialogue with and without D3</h2>
+          <p>Switch systems during playback to hear how the assistant handles overlapping speech.</p>
+        </div>
+        <button class="outline play-ride" id="play-ride"><i data-icon="play"></i>Play full ride<span id="ride-time"></span></button>
+      </div>
+      <div class="scenario-bar">
+        <div class="scenario-tabs" role="group" id="scenarios" aria-label="Conversation scenario"></div>
+        <div class="stepper" id="clip-steps"></div>
+      </div>
+      <div class="panel conversation">
+        <div class="row compare-header">
+          <div class="clip-summary">
+            <div class="row clip-meta"><span class="label" id="speaker-label"></span><span class="synth" data-synthetic>Synthetic audio</span></div>
+            <h3 id="clip-quote" aria-live="polite"></h3>
+          </div>
+          <div class="system-tabs" role="group" aria-label="Choose playback system">
+            <button data-system="0" aria-pressed="false"><b>A</b>Cascaded</button>
+            <button data-system="1" aria-pressed="true"><b>B</b>Cascaded + D3</button>
+          </div>
+        </div>
+        <div class="caption-strip">
+          <h4><i data-icon="captions"></i>Assistant</h4>
+          <p id="caption" role="status" aria-atomic="true"></p>
+        </div>
+        <div id="timeline"></div>
+        <div id="moments" class="moments" hidden></div>
+        <div class="readout" id="readout" aria-live="polite"></div>
+      </div>
+      <p class="demo-note" data-synthetic><i data-icon="info"></i>These examples use synthetic speech and scripted responses. Table 2 reports the Full-Duplex-Bench results.</p>
+    </section>
+
+    <section id="asr" class="wrap block" aria-labelledby="asr-title">
+      <div class="heading">
+        <div><h2 id="asr-title">Robustness to transcription errors</h2>
+        <p>Compare D3’s decisions with those of models trained without ASR dropout.</p></div>
+        <div class="stepper" id="asr-steps"></div>
+      </div>
+      <div class="panel asr-panel">
+        <div class="asr-example">
+          <div class="row">
+            <h3 class="label"><i data-icon="message"></i><span id="asr-name"></span></h3>
+            <span class="synth" id="asr-audio-type">Voice masked</span>
+          </div>
+          <div id="asr-player" class="slim-player"></div>
+          <div class="asr-line"><h4>ASR Transcript</h4><p id="asr-error" lang="zh-Hans"></p></div>
+          <div class="asr-line"><h4>Reference Transcript</h4><p id="asr-reference" lang="zh-Hans"></p></div>
+        </div>
+        <div class="asr-decisions">
+          <h3 class="label"><i data-icon="book"></i>Speech rejection decisions</h3>
+          <div id="asr-table"></div>
+          <p id="asr-why"></p>
+          <p class="source">The predictions are from Table 4. Voices have been modified for playback only.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" aria-label="Evaluation tables">
+      <div class="wrap">
+        <figure class="result-table single-column" data-figure="Table 1 · Main results">
+          <div class="row">
+            <h2>Main results</h2>
+            <button class="plain-btn" aria-label="Enlarge main results" aria-haspopup="dialog"><i data-icon="expand"></i>Enlarge</button>
+          </div>
+          <button class="diagram-image" aria-label="Open Table 1" aria-haspopup="dialog">
+            <img src="main-results.png" width="1722" height="826" loading="lazy" alt="Table 1. On the real-world test set D3 achieves 95.56% F1, 94.98% accuracy, 95.35% precision, 93.26% TNR and 4.19% FRR. Gemini-3.1-Pro achieves 91.48% F1.">
+          </button>
+        </figure>
+        <figure class="result-table" data-figure="Table 2 · Full-Duplex-Bench v1.5">
+          <div class="row">
+            <h2>Full-Duplex-Bench v1.5</h2>
+            <button class="plain-btn" aria-label="Enlarge Full-Duplex-Bench results" aria-haspopup="dialog"><i data-icon="expand"></i>Enlarge</button>
+          </div>
+          <button class="diagram-image" aria-label="Open Table 2" aria-haspopup="dialog">
+            <img src="fd-bench.png" width="3024" height="1446" loading="lazy" alt="Table 2. Cascaded with D3 responds to 96% of interruptions and resumes after 97.96% of backchannels, 100% of side talk and 98% of background speech.">
+          </button>
+        </figure>
+        <figure class="result-table single-column" data-figure="Table 3 · Ablation studies">
+          <div class="row">
+            <h2>Ablation studies</h2>
+            <button class="plain-btn" aria-label="Enlarge ablation studies" aria-haspopup="dialog"><i data-icon="expand"></i>Enlarge</button>
+          </div>
+          <button class="diagram-image" aria-label="Open Table 3" aria-haspopup="dialog">
+            <img src="ablation.png" width="1722" height="1806" loading="lazy" alt="Table 3. System state ablations on the multi-scenario set and ablations of CoT formulation, decision-token loss weight and ASR dropout rate on the real-world set. D3 achieves 93.02% F1 with system state and 95.56% F1 on the real-world set.">
+          </button>
+        </figure>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap row">
+      <div class="foot-brand"><a class="brand" href="#top" aria-label="D3 home"><img src="mark.svg" alt="">D3</a>
+        <p>D3: A Decoupled Duplex Detector for Agent-Directed Speech</p>
+      </div>
+    </div>
+  </footer>
+  <div role="alert" id="error" hidden></div>
+  <noscript>Enable JavaScript to play the audio and switch between systems.</noscript>
+</body>
+</html>
