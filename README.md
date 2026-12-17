@@ -1,1 +1,1 @@
-# D3.github.io
+# D3: A Decoupled Duplex Detector for Agent-Directed Speech
