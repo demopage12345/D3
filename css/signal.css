@@ -1,5 +1,5 @@
 /* D3 · spectral theme */
-@font-face{font-family:Space;src:url(fonts/space.woff2) format("woff2");font-weight:300 700;font-display:swap}
+@font-face{font-family:Space;src:url(../fonts/space.woff2) format("woff2");font-weight:300 700;font-display:swap}
 :root{
  --bg:#060a10;--slate:#0c141e;--ink:#f1f7ff;--body:#a8b7c9;--muted:#92a3ba;
  --line:#243445;--light:#0d1724;--blue:#53ebde;--bright:#61fcf0;--periwinkle:#103138;
@@ -208,4 +208,14 @@ body.reading{overflow:hidden}
 @media(max-width:620px){
   .abstract-card{padding:15px 16px}
   .abstract p{font-size:.98rem;line-height:1.53}
+}
+
+@keyframes buffer-spin{to{transform:rotate(1turn)}}
+:is(.play-btn,.listen-now,.play-ride)[aria-busy=true] .icon{
+  border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+  animation:buffer-spin .8s linear infinite
+}
+:is(.play-btn,.listen-now,.play-ride)[aria-busy=true] .icon path{visibility:hidden}
+@media(prefers-reduced-motion:reduce){
+  :is(.play-btn,.listen-now,.play-ride)[aria-busy=true] .icon{animation:none}
 }

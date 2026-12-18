@@ -160,9 +160,12 @@
     raf=requestAnimationFrame(animate)
   }
   function update(){cancelAnimationFrame(raf);raf=requestAnimationFrame(animate)}
-  new ResizeObserver(resize).observe(canvas);
-  new IntersectionObserver(([e])=>{visible=e.isIntersecting;update()}).observe(canvas);
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);
+  else window.addEventListener('resize',resize);
+  if(window.IntersectionObserver)new IntersectionObserver(([e])=>{visible=e.isIntersecting;update()}).observe(canvas);
   document.addEventListener('visibilitychange',update);
-  motion.addEventListener('change',()=>{paint(0);update()});
+  const updateMotion=()=>{paint(0);update()};
+  if(motion.addEventListener)motion.addEventListener('change',updateMotion);
+  else motion.addListener(updateMotion);
   resize()
 })();

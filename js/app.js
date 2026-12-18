@@ -33,11 +33,12 @@ const paths={
   monitor:'M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm10 12v3m-5 0h10'
 };
 const icon=n=>'<svg class="icon '+n+'" aria-hidden="true" viewBox="0 0 24 24"><path '+(['play','pause'].includes(n)?'fill="currentColor" ':'')+'d="'+paths[n]+'"/></svg>';
-const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
 const time=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const durationTime=s=>time(Math.max(1,Math.round(s)));
 const badge=accept=>'<span class="outcome '+(accept?'':'reject')+'">'+icon(accept?'check':'minus')+(accept?'Accept':'Reject')+'</span>';
+const isSynthetic=clip=>clip.synthetic==null?synthetic:clip.synthetic;
 const press=(el,val)=>el.setAttribute('aria-pressed',String(val));
 const label=(el,txt)=>{el.setAttribute('aria-label',txt);el.title=txt};
 $$('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
@@ -59,8 +60,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#menu').classLis
 const links=$$('#menu a');
 function currentSection(){
   const last=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2;
-  let selected=links.filter(l=>$(l.hash).getBoundingClientRect().top<=155).at(-1);
-  if(last)selected=links.find(l=>l.hash===location.hash&&$(l.hash).getBoundingClientRect().top>0)||links.at(-1);
+  let selected=links.filter(l=>$(l.hash).getBoundingClientRect().top<=155).pop();
+  if(last)selected=links.find(l=>l.hash===location.hash&&$(l.hash).getBoundingClientRect().top>0)||links[links.length-1];
   links.forEach(l=>{l.classList.toggle('active',l===selected);if(l===selected)l.setAttribute('aria-current','location');else l.removeAttribute('aria-current')});
 }
 window.addEventListener('scroll',currentSection,{passive:true});
@@ -80,130 +81,20 @@ function stepper(sel,n,name,cb){
   return set;
 }
 
-// One AudioContext keeps the passenger and both system outputs sample-aligned.
-// Each A/B change crossfades the two outputs without seeking either source.
-let ctx,active;
-const decoded=new Map();
-function context(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();return ctx}
-function loadBuffer(url){
-  if(!decoded.has(url)){
-    const pending=Promise.resolve(window.D3LocalAudio)
-      .then(local=>fetch(local?.[url]||url))
-      .then(r=>{if(!r.ok)throw new Error('Missing '+url);return r.arrayBuffer()})
-      .then(data=>context().decodeAudioData(data))
-      .catch(err=>{decoded.delete(url);throw err});
-    decoded.set(url,pending);
-    if(decoded.size>20)decoded.delete(decoded.keys().next().value);
-  }
-  return decoded.get(url);
+const Player=window.D3Player;
+const rideIndex=duplex.findIndex(d=>d.id==='ride');
+Player.preload(duplex[rideIndex].clips[0]);
+function playButton(player,btn,what){
+  if(player.playing)$('#error').hidden=true;
+  const playing=player.playing||player.waiting;
+  btn.innerHTML=icon(playing?'pause':'play');label(btn,(playing?'Pause ':'Play ')+what);
+  btn.setAttribute('aria-busy',String(player.waiting));
 }
-class Player{
-  constructor(changed){
-    this.changed=changed;this.duration=1;this.buffers=[];this.nodes=[];this.origin=0;this.pos=0;
-    this.speed=1;this.muted=[false,false];this.side=1;this.loop=false;this.playing=false;this.waiting=false;this.ticket=0;
-  }
-  set(clip){
-    this.pause();this.ticket++;this.clip=clip;this.buffers=[];this.pos=0;this.duration=clip.duration;this.ready=null;
-    this.changed();this.load();
-  }
-  load(){
-    if(this.ready)return this.ready;
-    const list=this.clip.files||[this.clip.file], clip=this.clip;
-    this.ready=Promise.all(list.map(loadBuffer)).then(buffers=>{
-      if(this.clip!==clip)return false;
-      this.buffers=buffers;this.duration=Math.max(...buffers.map(b=>b.duration));this.changed();return true;
-    }).catch(()=>{
-      if(this.clip===clip){this.ready=null;this.changed()}
-      return false;
-    });
-    return this.ready;
-  }
-  get position(){return this.playing?clamp(this.pos+(context().currentTime-this.origin)*this.speed,0,this.duration):this.pos}
-  gainFor(i){return i===0?(this.muted[0]?0:(this.buffers.length===1 ? (this.clip.playbackGain??.94) : .76)):((this.muted[1]||i!==this.side+1)?0:.76)}
-  mix(){
-    if(!this.nodes.length)return;
-    const t=ctx.currentTime;
-    this.nodes.forEach(({gain},i)=>{
-      gain.gain.cancelScheduledValues(t);
-      gain.gain.setTargetAtTime(this.gainFor(i),t,.006);
-    });
-  }
-  async play(){
-    if(this.waiting||this.playing)return;
-    if(active&&active!==this)active.pause();
-    active=this;this.waiting=true;const id=++this.ticket;this.changed();
-    try{
-      const [,ok]=await Promise.all([context().resume(),this.load()]);
-      if(id!==this.ticket)return;
-      if(!ok)throw new Error('Audio unavailable');
-      this.waiting=false;if(this.pos>=this.duration-.015)this.pos=0;
-      this.begin();
-    }catch(err){
-      if(id!==this.ticket)return;
-      this.waiting=false;this.playing=false;this.cleanup();this.changed();
-      problem('This clip could not play. Check your connection and try again.');
-    }
-  }
-  begin(){
-    this.cleanup();this.origin=ctx.currentTime+.012;
-    this.buffers.forEach((b,i)=>{
-      const node=ctx.createBufferSource(),gain=ctx.createGain();
-      node.buffer=b;node.playbackRate.value=this.speed;
-      gain.gain.value=this.gainFor(i);node.connect(gain).connect(ctx.destination);
-      this.nodes.push({node,gain});
-      if(b.duration>this.pos)node.start(this.origin,this.pos);
-    });
-    this.playing=true;this.changed();this.watch();
-  }
-  watch(){
-    if(!this.playing)return;
-    if(this.position>=this.duration-.001){
-      this.cleanup();this.pos=0;this.playing=false;
-      if(this.loop)this.begin();else this.changed();
-      return;
-    }
-    this.changed(true);
-    this.raf=requestAnimationFrame(()=>this.watch());
-  }
-  cleanup(){
-    cancelAnimationFrame(this.raf);
-    this.nodes.forEach(({node,gain})=>{try{node.stop()}catch{}node.disconnect();gain.disconnect()});
-    this.nodes=[];
-  }
-  pause(){
-    if(!this.playing&&!this.waiting)return;
-    this.ticket++;this.pos=this.position;this.playing=false;this.waiting=false;this.cleanup();this.changed();
-  }
-  toggle(){if(this.playing||this.waiting)this.pause();else this.play()}
-  seek(t){this.pos=clamp(t,0,this.duration);if(this.playing)this.begin();else this.changed()}
-  setSpeed(v){this.pos=this.position;this.speed=v;if(this.playing)this.begin();else this.changed()}
-  button(btn,what){
-    const playing=this.playing||this.waiting;
-    btn.innerHTML=icon(playing?'pause':'play');label(btn,(playing?'Pause ':'Play ')+what);
-    btn.setAttribute('aria-busy',String(this.waiting));
-  }
+function observeSize(canvas,draw){
+  if(window.ResizeObserver)new ResizeObserver(draw).observe(canvas);
+  else window.addEventListener('resize',draw);
 }
-const peaksCache=new WeakMap();
-function peaks(buffer,n,span){
-  const ck=n+'-'+Math.round(span*1000);
-  if(peaksCache.get(buffer)?.key===ck)return peaksCache.get(buffer).values;
-  const data=buffer.getChannelData(0),values=[];
-  const bucket=buffer.sampleRate*span/n;
-  let max=.001;
-  for(let i=0;i<n;i++){
-    let v=0,top=0;
-    const end=Math.min(data.length,Math.floor((i+1)*bucket));
-    for(let k=Math.floor(i*bucket);k<end;k++){
-      const a=data[k];v+=a*a;top=Math.max(top,Math.abs(a));
-    }
-    const amp=.6*Math.sqrt(v/bucket)+.4*top;
-    values.push(amp);max=Math.max(max,amp);
-  }
-  values.forEach((a,i)=>values[i]=Math.pow(a/max,.68));
-  peaksCache.set(buffer,{key:ck,values});
-  return values;
-}
-function wave(canvas,buffer,span,position=0,kind='short'){
+function wave(canvas,envelope,span,position=0,kind='short'){
   const ratio=Math.min(window.devicePixelRatio||1,2.5);
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(w<1||h<1)return;
@@ -213,13 +104,17 @@ function wave(canvas,buffer,span,position=0,kind='short'){
   if(canvas.height!==H)canvas.height=H;
   ctx2.setTransform(ratio,0,0,ratio,0,0);ctx2.clearRect(0,0,w,h);
   const n=Math.floor(w/(small?(w<200?3.5:4.1):(w<600?2.8:3.35))),step=w/n;
-  const values=buffer?peaks(buffer,n,span):null;
+  const bucket=envelope ? envelope.length/n : 0;
   const grad=ctx2.createLinearGradient(0,0,w,0);
   grad.addColorStop(0,'#35dccc');grad.addColorStop(.54,'#5aeaf3');grad.addColorStop(1,'#77a1fd');
   ctx2.lineCap='round';ctx2.lineWidth=step*.62;
   for(let i=0;i<n;i++){
     const x=step*(i+.5);
-    const v=values?values[i]:0,amplitude=Math.max(.15,v*(h*.455));
+    let peak=0;
+    for(let k=Math.floor(i*bucket);k<Math.ceil((i+1)*bucket);k++){
+      peak=Math.max(peak,envelope[k]||0);
+    }
+    const v=peak/255,amplitude=Math.max(.15,v*(h*.455));
     ctx2.strokeStyle=small?((x/w<=position/span)?'#ffffff':grad):(kind==='voice'?'#bca0fd':'#50dcef');
     ctx2.globalAlpha=v<.014 ? .42 : 1;
     ctx2.beginPath();ctx2.moveTo(x,h/2-amplitude);ctx2.lineTo(x,h/2+amplitude);ctx2.stroke();
@@ -235,13 +130,13 @@ function simplePlayer(id,what){
   const root=$(id);
   root.innerHTML='<button class="play-btn"></button><div class="small-wave"><canvas class="wave" aria-hidden="true"></canvas>'+slider(what)+'</div><span class="duration"></span>';
   const button=root.querySelector('button'),canvas=root.querySelector('canvas'),input=root.querySelector('input'),length=root.querySelector('.duration');
-  const draw=()=>wave(canvas,p.buffers[0],p.duration,p.position);
+  const draw=()=>wave(canvas,p.waves[0],p.duration,p.position);
   const p=new Player(tick=>{
-    if(!tick)p.button(button,what);
+    if(!tick)playButton(p,button,what);
     draw();updateScrub(input,p);
     length.textContent=p.position>0?Math.max(0,p.duration-p.position).toFixed(1)+'s':p.duration.toFixed(1)+'s';
-  });
-  new ResizeObserver(draw).observe(canvas);
+  },problem);
+  observeSize(canvas,draw);
   button.onclick=()=>p.toggle();input.oninput=()=>p.seek(Number(input.value));
   return p;
 }
@@ -252,7 +147,7 @@ const [stateExample]=states;
 let mode=0;
 function showState(){
   const s=stateExample;
-  $('#state [data-synthetic]').hidden=!(s.synthetic??synthetic);
+  $('#state [data-synthetic]').hidden=!isSynthetic(s);
   $('#state-quote').textContent='“'+s.quote+'”';
   speech.set(s);
   const opts=$('#state-options');
@@ -269,14 +164,14 @@ function renderDecision(){
   $$('#state-options button').forEach((b,j)=>press(b,j===mode));
   const result=$('#decision');
   result.innerHTML=badge(m.accept)+'<div><h4>'+esc(m.action)+'</h4><p>'+esc(m.why)+'</p></div>';
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)result.animate([{opacity:.42,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
+  if(result.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)result.animate([{opacity:.42,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
 }
 showState();
 
 const asrPlayer=simplePlayer('#asr-player','reference speech');
 function showASR(i){
   const a=asr[i];asrPlayer.set(a);
-  $('#asr-audio-type').textContent=a.voiceMasked?'Voice masked':(a.synthetic??synthetic)?'Synthetic audio':'Recorded audio';
+  $('#asr-audio-type').textContent=a.voiceMasked?'Voice masked':isSynthetic(a)?'Synthetic audio':'Recorded audio';
   [['#asr-name',a.name],['#asr-error',a.transcript],['#asr-reference',a.original],['#asr-why',a.why]].forEach(([s,v])=>$(s).textContent=v);
   $('#asr-table').innerHTML=[['Without ASR dropout',a.withoutDropout],['D3',a.accept],['Ground truth',a.accept]].map(([name,ok])=>'<div class="row"><span>'+name+'</span>'+badge(ok)+'</div>').join('');
 }
@@ -284,7 +179,6 @@ stepper('#asr-steps',asr.length,'Example',showASR);showASR(0);
 
 
 // Full duplex samples use [shared voice, baseline assistant, D3 assistant].
-const rideIndex=duplex.findIndex(d=>d.id==='ride');
 let group=0,momentN=0;
 const allEvents=()=>conversation.clip.events||[conversation.clip];
 const groupName=()=>duplex[group].id;
@@ -304,18 +198,19 @@ timeline.innerHTML='<div class="track-grid"><div class="stem-labels">'+
   '<div class="right"><button class="plain-btn jump">'+icon('jump')+'Replay overlap</button><button class="plain-btn loop" aria-label="Loop conversation" aria-pressed="false" title="Loop conversation">'+icon('loop')+'</button><button class="speed" title="Change playback speed" aria-label="Change playback speed">1×</button></div></div>';
 const duplexButton=$('.transport .play-btn'),rideButton=$('#play-ride'),seekInput=$('.wave-box input');
 const assistantWave=$('#assistant-wave'),passengerWave=$('#passenger-wave');
-const conversation=new Player(changeTimeline);
+const conversation=new Player(changeTimeline,problem);
 function drawTracks(){
   if(!conversation.clip)return;
-  const b=conversation.buffers,d=conversation.duration;
+  const b=conversation.waves,d=conversation.duration;
   wave(assistantWave,b[conversation.side+1],d,0,'assistant');
   wave(passengerWave,b[0],d,0,'voice');
 }
-new ResizeObserver(drawTracks).observe(assistantWave);
+observeSize(assistantWave,drawTracks);
 function syncControls(){
-  conversation.button(duplexButton,'conversation');
+  playButton(conversation,duplexButton,'conversation');
   const riding=group===rideIndex&&(conversation.playing||conversation.waiting);
   $('#listen').innerHTML=icon(riding?'pause':'play')+(riding?'Pause demo':'Play demo');
+  for(const btn of [$('#listen'),rideButton])btn.setAttribute('aria-busy',String(riding&&conversation.waiting));
   const rideSec=Math.round(duplex[rideIndex].clips[0].duration);
   rideButton.innerHTML=icon(riding?'pause':'play')+(riding?'Pause ride':group===rideIndex&&conversation.pos>0?'Resume ride':'Play full ride')+'<span id="ride-time">'+rideSec+'s</span>';
   $$('.system-tabs button').forEach((e,i)=>press(e,conversation.side===i));
@@ -332,7 +227,7 @@ function showCaption(t){
   const c=conversation.clip;
   if(!c)return;
   const sub=$('#caption');
-  const track=c.captions?.[conversation.side]||[];
+  const track=(c.captions||[])[conversation.side]||[];
   const current=track.find(([a,b])=>t>=a&&t<b);
   const listening=allEvents().some(e=>e.respond[conversation.side]&&t>=e.cut&&t<e.replyStart);
   const text=current?current[2]:listening?'[Assistant pauses]':track.length?'[Silence]':'[No captions]';
@@ -354,7 +249,9 @@ function changeTimeline(tick){
   showCaption(t);
   const clock='<span>'+time(t)+'</span> / '+durationTime(d);
   if($('.clock').innerHTML!==clock)$('.clock').innerHTML=clock;
-  const ix=allEvents().findLastIndex(e=>t>=(e.fromSec||0));
+  const events=allEvents();
+  let ix=events.length-1;
+  while(ix>0&&t<(events[ix].fromSec||0))ix--;
   if(ix>=0&&momentN!==ix){momentN=ix;renderMoment()}
 }
 function renderMoment(){
@@ -376,7 +273,7 @@ function select(g,i){
   conversation.pause();
   group=g;momentN=0;
   const set=duplex[g],clip=set.clips[i];
-  $('.clip-meta [data-synthetic]').hidden=!(clip.synthetic??synthetic);
+  $('.clip-meta [data-synthetic]').hidden=!isSynthetic(clip);
   clipStep(i,set.clips.length);
   $$('#scenarios button').forEach((b,j)=>press(b,j===g));
   conversation.set(clip);
@@ -400,7 +297,7 @@ duplexButton.onclick=()=>conversation.toggle();
 seekInput.oninput=()=>conversation.seek(Number(seekInput.value));
 $('.restart-btn').onclick=()=>cue(0);
 $('.jump').onclick=()=>cue(allEvents()[momentN].start-.85);
-$('.loop').onclick=e=>{conversation.loop=!conversation.loop;press(e.currentTarget,conversation.loop)};
+$('.loop').onclick=e=>{conversation.setLoop(!conversation.loop);press(e.currentTarget,conversation.loop)};
 $('.speed').onclick=e=>{
   const list=[1,1.25,1.5,.75],value=list[(list.indexOf(conversation.speed)+1)%list.length];
   conversation.setSpeed(value);e.currentTarget.textContent=value+'×';
@@ -408,9 +305,9 @@ $('.speed').onclick=e=>{
 };
 $('#listen').onclick=()=>{
   if(group===rideIndex&&(conversation.playing||conversation.waiting)){conversation.pause();return}
-  $('#duplex').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   if(group!==rideIndex)select(rideIndex,0);
   conversation.play();
+  $('#duplex').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 };
 const dialog=$('#figure-dialog'),zoom=$('#zoom-figure'),viewport=$('.image-viewport');
 const expandedImage=zoom.querySelector('img');
@@ -445,5 +342,4 @@ zoom.onclick=e=>{
   viewport.scrollTop=b?zoom.offsetHeight*y-viewport.clientHeight/2:0;
 };
 select(0,0);
-window.addEventListener('pagehide',()=>active?.pause());
 })();
