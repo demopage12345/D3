@@ -66,7 +66,7 @@
       </div>
       <div class="panel state-panel">
         <div class="speech">
-          <div class="row"><h3 class="label"><i data-icon="audio"></i>User speech</h3><span class="synth" data-synthetic>Synthetic audio</span></div>
+          <h3 class="label"><i data-icon="audio"></i>User speech</h3>
           <blockquote id="state-quote" aria-live="polite"></blockquote>
           <div id="speech-player" class="slim-player"></div>
         </div>
@@ -81,7 +81,6 @@
     <section id="duplex" class="wrap block" aria-labelledby="duplex-title">
       <div class="heading">
         <div><h2 id="duplex-title">Full-duplex dialogue with and without D3</h2>
-          <p>Switch systems during playback to hear how the assistant handles overlapping speech.</p>
         </div>
         <button class="outline play-ride" id="play-ride"><i data-icon="play"></i>Play full ride<span id="ride-time"></span></button>
       </div>
@@ -92,7 +91,7 @@
       <div class="panel conversation">
         <div class="row compare-header">
           <div class="clip-summary">
-            <div class="row clip-meta"><span class="label" id="speaker-label"></span><span class="synth" data-synthetic>Synthetic audio</span></div>
+            <div class="row clip-meta"><span class="label" id="speaker-label"></span></div>
             <h3 id="clip-quote" aria-live="polite"></h3>
           </div>
           <div class="system-tabs" role="group" aria-label="Choose playback system">
@@ -108,7 +107,6 @@
         <div id="moments" class="moments" hidden></div>
         <div class="readout" id="readout" aria-live="polite"></div>
       </div>
-      <p class="demo-note" data-synthetic><i data-icon="info"></i>These examples use synthetic speech and scripted responses. Table 2 reports the Full-Duplex-Bench results.</p>
     </section>
 
     <section id="asr" class="wrap block" aria-labelledby="asr-title">
@@ -121,7 +119,7 @@
         <div class="asr-example">
           <div class="row">
             <h3 class="label"><i data-icon="message"></i><span id="asr-name"></span></h3>
-            <span class="synth" id="asr-audio-type">Voice masked</span>
+            <span class="synth" id="asr-audio-type"></span>
           </div>
           <div id="asr-player" class="slim-player"></div>
           <div class="asr-line"><h4>ASR Transcript</h4><p id="asr-error" lang="zh-Hans"></p></div>
@@ -131,9 +129,10 @@
           <h3 class="label"><i data-icon="book"></i>Speech rejection decisions</h3>
           <div id="asr-table"></div>
           <p id="asr-why"></p>
-          <p class="source">The predictions are from Table 4. Voices have been modified for playback only.</p>
+          <p class="source">The predictions are from Table 4.</p>
         </div>
       </div>
+      <p class="demo-note" id="asr-privacy"><i data-icon="info"></i>We altered the voices in all three recordings to protect speaker privacy.</p>
     </section>
 
     <section id="results" aria-label="Evaluation tables">

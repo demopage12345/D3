@@ -1,4 +1,4 @@
-// Times in seconds. files = [passenger, assistant A, assistant B]. captions = [A, B].
+// Times in seconds. files = [user, assistant A, assistant B]. captions = [A, B].
 window.D3_DEMO = {
   "synthetic": true,
   "states": [
@@ -12,8 +12,8 @@ window.D3_DEMO = {
           "name": "Robotaxi boarding",
           "icon": "car",
           "accept": true,
-          "why": "The rider gives the four digits the assistant needs to verify the phone number.",
-          "action": "Respond to the rider"
+          "why": "The user gives the four digits the assistant needs to verify the phone number.",
+          "action": "Respond to the user"
         },
         {
           "name": "Mic-free karaoke",
@@ -29,7 +29,7 @@ window.D3_DEMO = {
     {
       "id": "side",
       "name": "Side talk",
-      "description": "The rider is talking to another passenger.",
+      "description": "The user is talking to someone else in the car.",
       "icon": "users",
       "clips": [
         {
@@ -175,7 +175,7 @@ window.D3_DEMO = {
     {
       "id": "ack",
       "name": "Backchannel",
-      "description": "The rider is listening and briefly acknowledges the assistant.",
+      "description": "The user briefly acknowledges the assistant.",
       "icon": "chat",
       "clips": [
         {
@@ -467,7 +467,7 @@ window.D3_DEMO = {
     {
       "id": "interrupt",
       "name": "Interruption",
-      "description": "The rider addresses the assistant directly.",
+      "description": "The user addresses the assistant directly.",
       "icon": "hand",
       "clips": [
         {

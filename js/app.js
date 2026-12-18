@@ -42,7 +42,6 @@ const isSynthetic=clip=>clip.synthetic==null?synthetic:clip.synthetic;
 const press=(el,val)=>el.setAttribute('aria-pressed',String(val));
 const label=(el,txt)=>{el.setAttribute('aria-label',txt);el.title=txt};
 $$('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
-$$('[data-synthetic]').forEach(t=>t.hidden=!synthetic);
 let toastTimer;
 function problem(message){
   const el=$('#error'); el.textContent=message;el.hidden=false;
@@ -147,7 +146,6 @@ const [stateExample]=states;
 let mode=0;
 function showState(){
   const s=stateExample;
-  $('#state [data-synthetic]').hidden=!isSynthetic(s);
   $('#state-quote').textContent='“'+s.quote+'”';
   speech.set(s);
   const opts=$('#state-options');
@@ -171,7 +169,7 @@ showState();
 const asrPlayer=simplePlayer('#asr-player','reference speech');
 function showASR(i){
   const a=asr[i];asrPlayer.set(a);
-  $('#asr-audio-type').textContent=a.voiceMasked?'Voice masked':isSynthetic(a)?'Synthetic audio':'Recorded audio';
+  $('#asr-audio-type').textContent=a.voiceMasked?'Voice modified':isSynthetic(a)?'Synthetic audio':'Recorded audio';
   [['#asr-name',a.name],['#asr-error',a.transcript],['#asr-reference',a.original],['#asr-why',a.why]].forEach(([s,v])=>$(s).textContent=v);
   $('#asr-table').innerHTML=[['Without ASR dropout',a.withoutDropout],['D3',a.accept],['Ground truth',a.accept]].map(([name,ok])=>'<div class="row"><span>'+name+'</span>'+badge(ok)+'</div>').join('');
 }
@@ -191,19 +189,19 @@ scenarios.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{if(group!==
 const clipStep=stepper('#clip-steps',duplex[0].clips.length,'Clip',i=>select(group,i));
 const timeline=$('#timeline');
 timeline.innerHTML='<div class="track-grid"><div class="stem-labels">'+
-  ['Assistant','Passenger'].map((t,i)=>'<div class="stem"><button class="plain-btn" id="mute'+i+'" aria-pressed="false">'+icon('volume')+'<span>'+t+'</span></button></div>').join('')+
-  '</div><div class="wave-box"><div id="overlaps"></div><div class="wave-track"><canvas class="wave" id="assistant-wave" aria-hidden="true"></canvas></div><div class="wave-track"><canvas class="wave" id="passenger-wave" aria-hidden="true"></canvas></div><div class="needle"></div>'+slider('conversation')+
+  ['Assistant','User'].map((t,i)=>'<div class="stem"><button class="plain-btn" id="mute'+i+'" aria-pressed="false">'+icon('volume')+'<span>'+t+'</span></button></div>').join('')+
+  '</div><div class="wave-box"><div id="overlaps"></div><div class="wave-track"><canvas class="wave" id="assistant-wave" aria-hidden="true"></canvas></div><div class="wave-track"><canvas class="wave" id="user-wave" aria-hidden="true"></canvas></div><div class="needle"></div>'+slider('conversation')+
   '</div><div class="times" aria-hidden="true"></div></div>'+
   '<div class="transport"><button class="play-btn"></button><button class="plain-btn restart-btn" aria-label="Restart conversation" title="Restart conversation">'+icon('restart')+'</button><span class="clock"></span>'+
   '<div class="right"><button class="plain-btn jump">'+icon('jump')+'Replay overlap</button><button class="plain-btn loop" aria-label="Loop conversation" aria-pressed="false" title="Loop conversation">'+icon('loop')+'</button><button class="speed" title="Change playback speed" aria-label="Change playback speed">1×</button></div></div>';
 const duplexButton=$('.transport .play-btn'),rideButton=$('#play-ride'),seekInput=$('.wave-box input');
-const assistantWave=$('#assistant-wave'),passengerWave=$('#passenger-wave');
+const assistantWave=$('#assistant-wave'),userWave=$('#user-wave');
 const conversation=new Player(changeTimeline,problem);
 function drawTracks(){
   if(!conversation.clip)return;
   const b=conversation.waves,d=conversation.duration;
   wave(assistantWave,b[conversation.side+1],d,0,'assistant');
-  wave(passengerWave,b[0],d,0,'voice');
+  wave(userWave,b[0],d,0,'voice');
 }
 observeSize(assistantWave,drawTracks);
 function syncControls(){
@@ -214,7 +212,7 @@ function syncControls(){
   const rideSec=Math.round(duplex[rideIndex].clips[0].duration);
   rideButton.innerHTML=icon(riding?'pause':'play')+(riding?'Pause ride':group===rideIndex&&conversation.pos>0?'Resume ride':'Play full ride')+'<span id="ride-time">'+rideSec+'s</span>';
   $$('.system-tabs button').forEach((e,i)=>press(e,conversation.side===i));
-  const voice=groupName()==='background'?'Background':groupName()==='ride'?'Incoming':'Passenger';
+  const voice=groupName()==='background'?'Background':'User';
   [1,0].forEach((stem,i)=>{
     const button=$('#mute'+i),isMuted=conversation.muted[stem],name=stem?'Assistant':voice;
     press(button,isMuted);label(button,(isMuted?'Unmute ':'Mute ')+name.toLowerCase()+' track');
@@ -256,7 +254,7 @@ function changeTimeline(tick){
 }
 function renderMoment(){
   const e=allEvents()[momentN],d=getItem(e),baseline=conversation.side===0;
-  const conversationLabel=outsider(e)?'Background voice':'Passenger';
+  const conversationLabel=outsider(e)?'Background voice':'User';
   $('#speaker-label').innerHTML=icon(outsider(e)?'radio':'audio')+conversationLabel+(group===rideIndex?' · '+esc(d.name):'');
   $('#clip-quote').textContent='“'+e.quote+'”';
   $$('.moment').forEach((el,i)=>press(el,i===momentN));
@@ -273,7 +271,6 @@ function select(g,i){
   conversation.pause();
   group=g;momentN=0;
   const set=duplex[g],clip=set.clips[i];
-  $('.clip-meta [data-synthetic]').hidden=!isSynthetic(clip);
   clipStep(i,set.clips.length);
   $$('#scenarios button').forEach((b,j)=>press(b,j===g));
   conversation.set(clip);
