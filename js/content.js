@@ -12,14 +12,14 @@ window.D3_DEMO = {
           "name": "Robotaxi boarding",
           "icon": "car",
           "accept": true,
-          "why": "The user gives the four digits the assistant needs to verify the phone number.",
+          "why": "The assistant needs the last four digits of the passenger’s phone number.",
           "action": "Respond to the user"
         },
         {
           "name": "Mic-free karaoke",
           "icon": "mic",
           "accept": false,
-          "why": "The four digits do not ask the player to choose or skip a song.",
+          "why": "The digits give no instruction to change the song. Playback continues.",
           "action": "Keep the song playing"
         }
       ]
@@ -633,6 +633,10 @@ window.D3_DEMO = {
               "respond": [
                 true,
                 false
+              ],
+              "outcomes": [
+                "Asks whether to stop",
+                "Continues giving directions"
               ]
             },
             {
@@ -649,6 +653,10 @@ window.D3_DEMO = {
               "respond": [
                 true,
                 false
+              ],
+              "outcomes": [
+                "Says it can’t pass a drink",
+                "Describes the clock tower"
               ]
             },
             {
@@ -665,6 +673,10 @@ window.D3_DEMO = {
               "respond": [
                 true,
                 false
+              ],
+              "outcomes": [
+                "Asks what to order",
+                "Points out the market"
               ]
             },
             {
@@ -681,6 +693,10 @@ window.D3_DEMO = {
               "respond": [
                 true,
                 true
+              ],
+              "outcomes": [
+                "Finds a café",
+                "Finds a café"
               ]
             }
           ],
@@ -800,7 +816,7 @@ window.D3_DEMO = {
       "id": "missed",
       "file": "media/asr/missed.wav",
       "duration": 5.04,
-      "why": "In overlapping speech, ASR omits the agent-directed command and retains only the side talk. D3 accepts the command.",
+      "why": "ASR misses “Play a song by Liang Bo” and keeps only the side conversation.",
       "name": "Command omission",
       "accept": true,
       "withoutDropout": false,
@@ -808,13 +824,19 @@ window.D3_DEMO = {
       "voiceMasked": true,
       "playbackGain": 4.95,
       "transcript": "真的咬了好多个蚊子包",
-      "original": "（播放梁博的歌）真的咬了好多个蚊子包"
+      "original": "（播放梁博的歌）真的咬了好多个蚊子包",
+      "changed": [
+        "播放梁博的歌",
+        ""
+      ],
+      "focusEnd": 1.5,
+      "groundTruth": true
     },
     {
       "id": "prefix",
       "file": "media/asr/prefix.wav",
       "duration": 2.68,
-      "why": "ASR drops the first syllable. D3 still identifies the question as agent-directed.",
+      "why": "ASR drops the first syllable of a question about the driving system.",
       "name": "Prefix truncation",
       "accept": true,
       "withoutDropout": false,
@@ -822,13 +844,19 @@ window.D3_DEMO = {
       "voiceMasked": true,
       "playbackGain": 13.3,
       "transcript": "驾系统是哪家？",
-      "original": "智驾系统是哪家？"
+      "original": "智驾系统是哪家？",
+      "changed": [
+        "智",
+        ""
+      ],
+      "focusEnd": 0.2,
+      "groundTruth": true
     },
     {
       "id": "arrive",
       "file": "media/asr/arrive.wav",
       "duration": 1.72,
-      "why": "The ASR substitution changes the meaning of the utterance. D3 correctly rejects it as non-agent-directed speech.",
+      "why": "ASR turns “We’re here already” into “I knew it.” The remark does not call for a reply.",
       "name": "Lexical substitution",
       "accept": false,
       "withoutDropout": true,
@@ -836,7 +864,13 @@ window.D3_DEMO = {
       "voiceMasked": true,
       "playbackGain": 0.78,
       "transcript": "就知道啦",
-      "original": "这就到啦"
+      "original": "这就到啦",
+      "changed": [
+        "这就到啦",
+        "就知道啦"
+      ],
+      "focusEnd": 0.9,
+      "groundTruth": false
     }
   ]
 };

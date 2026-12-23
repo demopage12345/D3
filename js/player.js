@@ -105,15 +105,11 @@
   });
 
   class Player {
-    static preload(clip) {
-      prepare(clip, 1);
-    }
-
-    constructor(changed, report) {
+    constructor(changed, report, side = 1) {
       this.changed = changed;
       this.report = report;
       this.muted = [false, false];
-      this.side = 1;
+      this.side = side;
       this.loop = false;
       this.speed = 1;
       this.waiting = this.playing = false;
