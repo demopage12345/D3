@@ -24,7 +24,7 @@
         <a href="#duplex"><span>Full-</span>duplex</a>
         <a href="#state"><span>System </span>state</a>
         <a href="#attention">Post-CoT</a>
-        <a href="#asr">ASR<span> dropout</span></a>
+        <a href="#asr">Mixed-ASR<span> training</span></a>
       </nav>
     </div>
   </header>
@@ -38,8 +38,8 @@
       <div class="abstract">
         <h2 id="overview-title">Abstract</h2>
         <p>Full-duplex dialogue requires speech rejection to identify agent-directed speech. End-to-end models struggle with side talk and background speech, while cascaded pipelines lose acoustics and propagate ASR errors. Existing front-end detectors lack explicit system state, and binary supervision alone poorly grounds decisions in context. Chain-of-thought before deciding adds decoding overhead and degrades accuracy.</p>
-        <p>We propose D3, a Decoupled Duplex Detector using dialogue audio and <strong>explicit system state</strong>. Trained with a weighted loss to predict the decision before a distilled rationale, D3 enables <strong>single-token inference</strong>. <strong>ASR dropout</strong> adds robustness to noisy or missing transcripts.</p>
-        <p>On a real-world test set, D3 reaches <strong>95.56% F1</strong> and outperforms Gemini-3.1-Pro by 4.08 points. Explicit state also lifts multi-scenario F1 by <strong>9.27 points</strong>. Gating a cascaded system on Full-Duplex-Bench v1.5, it achieves 0.96 respond on interruptions and over 0.97 resume elsewhere.</p>
+        <p>We propose D3, a Decoupled Duplex Detector using dialogue audio and <strong>explicit system state</strong>. Trained with a weighted loss to predict the decision before a distilled rationale, D3 enables <strong>single-token inference</strong>. <strong>Mixed-ASR training</strong> removes dependence on cascaded ASR while keeping robustness to noisy transcripts.</p>
+        <p>On a real-world test set, D3 reaches <strong>95.56% F1</strong> and outperforms <span class="model">Gemini-3.1-Pro</span> by 4.08&nbsp;points. Explicit state also lifts multi-scenario F1 by <strong>9.27 points</strong>. Gating a cascaded system on Full-Duplex-Bench&nbsp;v1.5, it achieves 0.96&nbsp;respond on interruptions and over 0.97&nbsp;resume elsewhere.</p>
       </div>
       <figure class="architecture" data-figure="Figure 1 · Overview of D3">
         <div class="heading">
@@ -47,16 +47,13 @@
           <button class="enlarge" aria-label="Enlarge Figure 1">Figure 1 <span data-icon="expand"></span></button>
         </div>
         <button class="diagram" aria-label="Enlarge the D3 architecture diagram">
-          <img src="png/d3-architecture.png" width="1800" height="1767" alt="The detector uses dialogue audio, system state and an optional transcript. The decision comes first. Rationale tokens are used only during training.">
+          <img src="png/d3-architecture.png" width="2108" height="2160" alt="D3 accepts “1368” during robotaxi boarding and rejects it during karaoke. Mixed-ASR training includes the transcript with probability 0.5. Decision-weighted Post-CoT gives the first token 50 times the weight of each rationale token. Only the decision is decoded at inference.">
         </button>
       </figure>
     </section>
 
     <section id="duplex" class="section" aria-labelledby="duplex-title">
-      <div class="heading">
-        <h2 id="duplex-title">Speech rejection in full-duplex dialogue</h2>
-        <span class="source">§3.1 and §3.2</span>
-      </div>
+      <h2 id="duplex-title">Speech rejection in full-duplex dialogue</h2>
       <p class="lede">Both systems hear the same 29-second synthetic dialogue. Only the café request calls for a reply. With headphones, you’ll hear the passenger and background speech on the left and the assistant on the right.</p>
       <div class="comparison">
         <div class="tracks">
@@ -103,13 +100,10 @@
     <section id="state" class="section" aria-labelledby="state-title">
       <div class="heading">
         <h2 id="state-title">System state conditioning</h2>
-        <div class="source">
-          §3.3 <span aria-hidden="true">·</span>
-          <button class="enlarge" id="table-3" data-figure="Table 3 · Ablation studies" aria-label="Enlarge Table 3, Ablation studies">
-            <img hidden src="png/ablation.png" width="1680" height="1922" loading="lazy" alt="State increases multi-scenario F1 by 9.27 points. Removing rationale supervision reduces real-world F1 by 1.06 points. With a 0.5 training dropout rate, D3 achieves 95.56% F1 without ASR and 95.04% with ASR.">
-            Table 3 <span data-icon="expand"></span>
-          </button>
-        </div>
+        <button class="enlarge" id="table-3" data-figure="Table 3 · Ablation studies" aria-label="Enlarge Table 3, Ablation studies">
+          <img hidden src="png/ablation.png" width="1694" height="1897" loading="lazy" alt="State increases multi-scenario F1 by 9.27 points. Removing rationale supervision reduces real-world F1 by 1.06 points. With an ASR mixing ratio of 0.5, D3 achieves 95.56% F1 without ASR and 95.04% with ASR.">
+          Table 3 <span data-icon="expand"></span>
+        </button>
       </div>
       <p class="lede">D3 hears the same recording of “1368” in both cases. Only the assistant’s task changes.</p>
       <div class="state-example">
@@ -124,10 +118,7 @@
 
     <section id="attention" class="section attention" aria-labelledby="cot-title">
       <div class="cot">
-        <div class="heading">
-          <h2 id="cot-title">Decision-weighted Post-CoT distillation</h2>
-          <span class="source">§2.2</span>
-        </div>
+        <h2 id="cot-title">Decision-weighted Post-CoT distillation</h2>
         <p>During training, D3 predicts <strong>Accept</strong> or <strong>Reject</strong> before a distilled chain-of-thought (CoT) rationale. The decision token receives 50 times the loss weight of each rationale token.</p>
         <p>At inference, D3 stops after the first token. The assistant can act on the decision without waiting for an explanation.</p>
         <p class="finding">D3 pays more attention to system state across most of the 48 layers, especially <strong>layers 25–37</strong>. At layer 32, its attention score is about 6.8&nbsp;×&nbsp;10⁻³, <strong>over 2.4×</strong> the score without CoT (2.8&nbsp;×&nbsp;10⁻³).</p>
@@ -135,12 +126,10 @@
       <figure data-figure="Figure 2 · Attention analysis">
         <div class="heading">
           <h2>Attention analysis</h2>
-          <div class="source">§3.4 <span aria-hidden="true">·</span>
-            <button class="enlarge" aria-label="Enlarge Figure 2">Figure 2 <span data-icon="expand"></span></button>
-          </div>
+          <button class="enlarge" aria-label="Enlarge Figure 2">Figure 2 <span data-icon="expand"></span></button>
         </div>
         <button class="diagram" aria-label="Enlarge the attention analysis across all 48 layers">
-          <img src="png/attention-analysis.jpg" width="1756" height="1094" alt="Attention to system state tokens across 48 layers. At layer 32, D3 w/ CoT (solid red) peaks near 0.0068, compared with 0.0028 for D3 w/o CoT (dashed blue).">
+          <img src="png/attention-analysis.png" width="2160" height="1353" alt="Attention to system state tokens across 48 layers. At layer 32, D3 w/ CoT (solid red) peaks near 0.0068, compared with 0.0028 for D3 w/o CoT (dashed blue).">
         </button>
         <figcaption>Attention to system state tokens at the final prompt position, before D3 predicts the decision.</figcaption>
       </figure>
@@ -148,16 +137,13 @@
 
     <section id="asr" class="section" aria-labelledby="asr-title">
       <div class="heading">
-        <h2 id="asr-title">ASR dropout</h2>
-        <div class="source">
-          §2.3 and §3.4 <span aria-hidden="true">·</span>
-          <button class="enlarge" id="table-4" data-figure="Table 4 · Case study under real ASR errors" aria-label="Enlarge Table 4, Case study under real ASR errors">
-            <img hidden src="png/case-study.png" width="2980" height="708" loading="lazy" alt="D3 correctly accepts three commands and rejects one non-agent-directed utterance. The models trained without ASR dropout make the opposite decisions.">
-            Table 4 <span data-icon="expand"></span>
-          </button>
-        </div>
+        <h2 id="asr-title">Mixed-ASR training</h2>
+        <button class="enlarge" id="table-4" data-figure="Table 4 · Case study under real ASR errors" aria-label="Enlarge Table 4, Case study under real ASR errors">
+          <img hidden src="png/case-study.png" width="2988" height="720" loading="lazy" alt="D3 correctly accepts three commands and rejects one non-agent-directed utterance. Models without mixed-ASR training make the opposite decisions.">
+          Table 4 <span data-icon="expand"></span>
+        </button>
       </div>
-      <p class="lede">Automatic speech recognition (ASR) can miss or change words. During training, D3 drops the current transcript with probability 0.5 so it learns to use the audio and context.</p>
+      <p class="lede">Automatic speech recognition (ASR) can miss or change words. During training, D3 receives the current turn’s transcript with probability 0.5. At inference, it can use a noisy transcript or rely on audio and context alone.</p>
       <div id="asr-examples"></div>
       <p class="note">Highlights mark omitted or substituted words. A check mark indicates agreement with the ground truth. Times are approximate, and voices have been altered for privacy.</p>
     </section>

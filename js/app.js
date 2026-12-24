@@ -294,7 +294,7 @@
       </div>
       <p>${sample.why}</p>
       <div class="predictions">
-        ${prediction('Without ASR dropout', sample.withoutDropout, sample.groundTruth)}
+        ${prediction('Without ASR mixing', sample.withoutMixing, sample.groundTruth)}
         ${prediction('D3', sample.accept, sample.groundTruth)}
       </div>`;
     $('#asr-examples').append(example);
